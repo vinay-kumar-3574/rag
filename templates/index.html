@@ -3,73 +3,112 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MindEase AI Companion</title>
+    <title>Find Your Scheme - Government Scheme Finder</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!-- Added Marked.js for Markdown parsing -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
         
         body { 
             font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
             margin: 0;
         }
 
-        .chat-window {
-            height: calc(100vh - 220px);
-            scrollbar-width: thin;
-            scrollbar-color: #86efac #f0fdf4;
-        }
-
-        .chat-window::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        .chat-window::-webkit-scrollbar-track {
-            background: #f0fdf4;
-        }
-
-        .chat-window::-webkit-scrollbar-thumb {
-            background-color: #86efac;
-            border-radius: 10px;
-        }
-
         .glass-card {
-            background: rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.3);
         }
 
-        .typing-dot {
-            width: 6px;
-            height: 6px;
-            margin: 0 1px;
-            background-color: #4ade80;
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .step {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        .step::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 60%;
+            width: 80%;
+            height: 2px;
+            background: #e5e7eb;
+            z-index: 0;
+        }
+
+        .step:last-child::after {
+            display: none;
+        }
+
+        .step.active::after {
+            background: #667eea;
+        }
+
+        .step-number {
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
-            display: inline-block;
-            animation: bounce 1.4s infinite ease-in-out both;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #e5e7eb;
+            color: #6b7280;
+            font-weight: 600;
+            z-index: 1;
+            position: relative;
         }
 
-        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
-        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
-
-        @keyframes bounce {
-            0%, 80%, 100% { transform: scale(0); }
-            40% { transform: scale(1.0); }
+        .step.active .step-number {
+            background: #667eea;
+            color: white;
         }
 
-        /* Markdown Styling Fixes */
+        .step.completed .step-number {
+            background: #10b981;
+            color: white;
+        }
+
         .markdown-content ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 0.5rem; }
         .markdown-content ol { list-style-type: decimal; margin-left: 1.5rem; margin-bottom: 0.5rem; }
         .markdown-content p { margin-bottom: 0.5rem; }
         .markdown-content h3 { font-weight: 600; font-size: 1.1rem; margin-top: 0.5rem; margin-bottom: 0.25rem; }
-        .markdown-content strong { font-weight: 700; color: #065f46; }
+        .markdown-content strong { font-weight: 700; color: #667eea; }
+
+        .domain-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .domain-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .scheme-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .scheme-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
     </style>
 </head>
 <body>
@@ -78,10 +117,8 @@
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
 
-        // Component to safely render Markdown strings as HTML
         const MarkdownMessage = ({ content, isHuman }) => {
             const getHtml = () => {
-                // Parse markdown and sanitize/set html
                 const rawHtml = marked.parse(content, { breaks: true });
                 return { __html: rawHtml };
             };
@@ -94,172 +131,620 @@
             );
         };
 
+        const StepIndicator = ({ currentStep }) => {
+            const steps = [
+                { num: 1, label: 'Welcome' },
+                { num: 2, label: 'Domain' },
+                { num: 3, label: 'Requirements' },
+                { num: 4, label: 'Results' },
+                { num: 5, label: 'Details' },
+                { num: 6, label: 'Upload' },
+                { num: 7, label: 'Submit' }
+            ];
+
+            return (
+                <div className="step-indicator">
+                    {steps.map((step) => {
+                        let stepClass = 'step';
+                        if (step.num < currentStep) stepClass += ' completed';
+                        else if (step.num === currentStep) stepClass += ' active';
+                        
+                        return (
+                            <div key={step.num} className={stepClass}>
+                                <div className="step-number">{step.num}</div>
+                                <span className="text-xs mt-2 text-gray-600 hidden md:block">{step.label}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+            );
+        };
+
         function App() {
-            const [messages, setMessages] = useState([]);
-            const [input, setInput] = useState("");
+            const [step, setStep] = useState(1);
+            const [domains, setDomains] = useState([]);
+            const [selectedDomain, setSelectedDomain] = useState('');
+            const [requirements, setRequirements] = useState({
+                age: '',
+                income: '',
+                gender: '',
+                state: '',
+                occupation: ''
+            });
+            const [matchedSchemes, setMatchedSchemes] = useState([]);
+            const [selectedScheme, setSelectedScheme] = useState(null);
+            const [chatMessages, setChatMessages] = useState([]);
+            const [chatInput, setChatInput] = useState('');
             const [loading, setLoading] = useState(false);
-            const [backendStatus, setBackendStatus] = useState("checking");
+            const [documents, setDocuments] = useState([]);
+            const [applicationId, setApplicationId] = useState('');
             const chatEndRef = useRef(null);
 
-            const scrollToBottom = () => {
-                chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-            };
-
             useEffect(() => {
-                scrollToBottom();
-            }, [messages, loading]);
-
-            useEffect(() => {
-                const checkBackend = async () => {
-                    try {
-                        const res = await fetch("http://localhost:8000/chat", { 
-                            method: "OPTIONS" 
-                        });
-                        setBackendStatus("online");
-                    } catch (e) {
-                        setBackendStatus("offline");
-                    }
-                };
-                checkBackend();
+                fetchDomains();
             }, []);
 
-            const handleSend = async () => {
-                if (!input.trim() || loading) return;
+            useEffect(() => {
+                chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+            }, [chatMessages]);
 
-                const userMsg = { role: "human", content: input };
-                setMessages(prev => [...prev, userMsg]);
-                setInput("");
+            const fetchDomains = async () => {
+                try {
+                    const res = await fetch('http://localhost:8000/api/domains');
+                    const data = await res.json();
+                    setDomains(data.domains || []);
+                } catch (e) {
+                    console.error('Error fetching domains:', e);
+                    setDomains(['Education', 'Health', 'Agriculture', 'Employment', 'Women Empowerment', 'Rural Development']);
+                }
+            };
+
+            const handleFindScheme = () => {
+                setStep(2);
+            };
+
+            const handleDomainSelect = (domain) => {
+                setSelectedDomain(domain);
+                setStep(3);
+            };
+
+            const handleRequirementsSubmit = async () => {
+                if (!requirements.age || !requirements.gender || !requirements.state) {
+                    alert('Please fill in all required fields (Age, Gender, State)');
+                    return;
+                }
+                
+                setLoading(true);
+                try {
+                    const res = await fetch('http://localhost:8000/api/match-schemes', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            domain: selectedDomain,
+                            age: parseInt(requirements.age),
+                            income: parseInt(requirements.income) || 0,
+                            gender: requirements.gender,
+                            state: requirements.state,
+                            occupation: requirements.occupation
+                        })
+                    });
+                    const data = await res.json();
+                    setMatchedSchemes(data.schemes || []);
+                    setStep(4);
+                } catch (e) {
+                    console.error('Error matching schemes:', e);
+                    alert('Error finding schemes. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const handleSchemeSelect = async (scheme) => {
+                setSelectedScheme(scheme);
+                setStep(5);
+            };
+
+            const handleChatSend = async () => {
+                if (!chatInput.trim() || loading) return;
+
+                const userMsg = { role: "human", content: chatInput };
+                setChatMessages(prev => [...prev, userMsg]);
+                setChatInput('');
                 setLoading(true);
 
                 try {
-                    const response = await fetch("http://localhost:8000/chat", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                    const res = await fetch('http://localhost:8000/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            message: input,
-                            history: messages
+                            message: chatInput,
+                            history: chatMessages,
+                            scheme_context: selectedScheme ? JSON.stringify(selectedScheme) : ''
                         })
                     });
-
-                    if (response.status === 404) {
-                        throw new Error("404: The '/chat' route was not found.");
-                    }
-
-                    const data = await response.json();
-
+                    const data = await res.json();
                     if (data.answer) {
-                        setMessages(prev => [...prev, { role: "assistant", content: data.answer }]);
-                        setBackendStatus("online");
-                    } else if (data.error) {
-                        setMessages(prev => [...prev, { role: "assistant", content: "I encountered an error: " + data.error }]);
+                        setChatMessages(prev => [...prev, { role: "assistant", content: data.answer }]);
                     }
-                } catch (error) {
-                    setBackendStatus("offline");
-                    setMessages(prev => [...prev, { 
+                } catch (e) {
+                    console.error('Chat error:', e);
+                    setChatMessages(prev => [...prev, { 
                         role: "assistant", 
-                        content: `**Connection Error:** ${error.message}. Please ensure your Flask backend is running on port 8000.` 
+                        content: "I'm sorry, I couldn't process your question. Please try again." 
                     }]);
                 } finally {
                     setLoading(false);
                 }
             };
 
+            const handleDocumentUpload = (e) => {
+                const files = Array.from(e.target.files);
+                setDocuments(prev => [...prev, ...files.map(f => ({ name: f.name, file: f }))]);
+            };
+
+            const handleSubmitApplication = async () => {
+                setLoading(true);
+                try {
+                    // Upload documents first
+                    if (documents.length > 0) {
+                        await fetch('http://localhost:8000/api/upload-documents', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ documents: documents.map(d => d.name) })
+                        });
+                    }
+
+                    // Submit application
+                    const res = await fetch('http://localhost:8000/api/submit-application', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            scheme_id: selectedScheme?.id || 'unknown',
+                            user_details: { ...requirements, domain: selectedDomain }
+                        })
+                    });
+                    const data = await res.json();
+                    setApplicationId(data.application_id || '');
+                    setStep(7);
+                } catch (e) {
+                    console.error('Error submitting application:', e);
+                    alert('Error submitting application. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            // Step 1: Welcome Page
+            if (step === 1) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-4">
+                        <div className="glass-card rounded-3xl shadow-2xl p-12 max-w-2xl w-full text-center">
+                            <div className="mb-8">
+                                <div className="w-24 h-24 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center text-white text-4xl mx-auto mb-6 shadow-lg">
+                                    <i className="fas fa-landmark"></i>
+                                </div>
+                                <h1 className="text-4xl font-bold text-gray-800 mb-4">Find Your Scheme</h1>
+                                <p className="text-gray-600 text-lg">
+                                    Discover government schemes tailored to your needs. Get matched with eligible schemes in just a few steps.
+                                </p>
+                            </div>
+                            <button
+                                onClick={handleFindScheme}
+                                className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-8 py-4 rounded-full text-lg font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
+                            >
+                                Find Your Scheme
+                                <i className="fas fa-arrow-right ml-2"></i>
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
             return (
-                <div className="max-w-3xl mx-auto h-screen flex flex-col p-4 md:p-6">
-                    {/* Header */}
-                    <header className="flex items-center justify-between mb-6 glass-card p-4 rounded-2xl shadow-sm">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center text-white shadow-lg">
-                                <i className="fas fa-leaf text-xl"></i>
-                            </div>
-                            <div>
-                                <h1 className="text-xl font-bold text-green-900">MindEase AI</h1>
-                                <div className="flex items-center gap-2">
-                                    <span className={`w-2 h-2 rounded-full ${backendStatus === 'online' ? 'bg-green-400' : 'bg-red-400'}`}></span>
-                                    <span className="text-xs text-green-700 font-medium">
-                                        {backendStatus === 'online' ? 'Empathetic Companion Online' : 'Backend Offline (Port 8000)'}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                        <button 
-                            onClick={() => setMessages([])}
-                            className="text-gray-400 hover:text-green-600 transition-colors p-2"
-                            title="Reset Conversation"
-                        >
-                            <i className="fas fa-redo-alt"></i>
-                        </button>
-                    </header>
+                <div className="min-h-screen p-4 md:p-6">
+                    <div className="max-w-6xl mx-auto">
+                        <StepIndicator currentStep={step} />
 
-                    {/* Chat Area */}
-                    <div className="flex-1 glass-card rounded-3xl shadow-lg overflow-hidden flex flex-col border border-white">
-                        <div className="chat-window flex-1 overflow-y-auto p-6">
-                            {messages.length === 0 && (
-                                <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-60">
-                                    <i className="fas fa-heart text-5xl text-green-300"></i>
-                                    <div className="max-w-xs">
-                                        <p className="text-green-900 font-medium">Hello there. I'm MindEase.</p>
-                                        <p className="text-sm text-green-800">I'm here to listen to your thoughts or talk about your day. How are you feeling right now?</p>
-                                    </div>
-                                </div>
-                            )}
-
-                            {messages.map((msg, i) => (
-                                <div key={i} className={`flex ${msg.role === 'human' ? 'justify-end' : 'justify-start'} mb-6`}>
-                                    <div className={`flex flex-col max-w-[85%] ${msg.role === 'human' ? 'items-end' : 'items-start'}`}>
-                                        <div className={`px-4 py-3 rounded-2xl shadow-sm ${
-                                            msg.role === 'human' 
-                                            ? 'bg-green-600 text-white rounded-tr-none' 
-                                            : 'bg-white text-gray-800 border border-green-50 rounded-tl-none'
-                                        }`}>
-                                            <MarkdownMessage content={msg.content} isHuman={msg.role === 'human'} />
+                        {/* Step 2: Select Domain */}
+                        {step === 2 && (
+                            <div className="glass-card rounded-3xl shadow-xl p-8">
+                                <h2 className="text-3xl font-bold text-gray-800 mb-2">Select Domain</h2>
+                                <p className="text-gray-600 mb-8">Choose a category to find relevant schemes</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {domains.map((domain, idx) => (
+                                        <div
+                                            key={idx}
+                                            onClick={() => handleDomainSelect(domain)}
+                                            className="domain-card bg-white border-2 border-gray-200 rounded-xl p-6 text-center hover:border-purple-500"
+                                        >
+                                            <i className={`fas fa-${domain === 'Education' ? 'graduation-cap' : domain === 'Health' ? 'heart' : domain === 'Agriculture' ? 'tractor' : domain === 'Employment' ? 'briefcase' : 'hands-helping'} text-4xl text-purple-600 mb-4`}></i>
+                                            <h3 className="text-xl font-semibold text-gray-800">{domain}</h3>
                                         </div>
-                                        <span className="text-[10px] text-gray-400 mt-1 px-1 capitalize">
-                                            {msg.role === 'human' ? 'You' : 'Companion'}
-                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Step 3: Fill Requirements */}
+                        {step === 3 && (
+                            <div className="glass-card rounded-3xl shadow-xl p-8">
+                                <h2 className="text-3xl font-bold text-gray-800 mb-2">Fill Requirements</h2>
+                                <p className="text-gray-600 mb-8">Provide your details to find eligible schemes</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-gray-700 font-medium mb-2">Age *</label>
+                                        <input
+                                            type="number"
+                                            value={requirements.age}
+                                            onChange={(e) => setRequirements({...requirements, age: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            placeholder="Enter your age"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium mb-2">Annual Income (₹)</label>
+                                        <input
+                                            type="number"
+                                            value={requirements.income}
+                                            onChange={(e) => setRequirements({...requirements, income: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            placeholder="Enter annual income"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium mb-2">Gender *</label>
+                                        <select
+                                            value={requirements.gender}
+                                            onChange={(e) => setRequirements({...requirements, gender: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                        >
+                                            <option value="">Select Gender</option>
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium mb-2">State *</label>
+                                        <input
+                                            type="text"
+                                            value={requirements.state}
+                                            onChange={(e) => setRequirements({...requirements, state: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            placeholder="Enter your state"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-gray-700 font-medium mb-2">Occupation</label>
+                                        <input
+                                            type="text"
+                                            value={requirements.occupation}
+                                            onChange={(e) => setRequirements({...requirements, occupation: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            placeholder="Enter your occupation"
+                                        />
                                     </div>
                                 </div>
-                            ))}
+                                <div className="mt-8 flex justify-end gap-4">
+                                    <button
+                                        onClick={() => setStep(2)}
+                                        className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                                    >
+                                        Back
+                                    </button>
+                                    <button
+                                        onClick={handleRequirementsSubmit}
+                                        disabled={loading}
+                                        className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                                    >
+                                        {loading ? 'Finding Schemes...' : 'Find Schemes'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
-                            {loading && (
-                                <div className="flex justify-start mb-6">
-                                    <div className="bg-white border border-green-50 px-4 py-3 rounded-2xl rounded-tl-none shadow-sm">
-                                        <div className="typing-dot"></div>
-                                        <div className="typing-dot"></div>
-                                        <div className="typing-dot"></div>
+                        {/* Step 4: View Matched Schemes */}
+                        {step === 4 && (
+                            <div className="glass-card rounded-3xl shadow-xl p-8">
+                                <h2 className="text-3xl font-bold text-gray-800 mb-2">Matched Schemes</h2>
+                                <p className="text-gray-600 mb-8">We found {matchedSchemes.length} scheme(s) for you</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {matchedSchemes.map((scheme, idx) => (
+                                        <div
+                                            key={scheme.id || idx}
+                                            onClick={() => handleSchemeSelect(scheme)}
+                                            className="scheme-card bg-white border-2 border-gray-200 rounded-xl p-6 hover:border-purple-500 cursor-pointer"
+                                        >
+                                            <div className="flex items-start justify-between mb-3">
+                                                <h3 className="text-xl font-semibold text-gray-800 flex-1">{scheme.name || scheme.title || `Scheme ${idx + 1}`}</h3>
+                                                <span className="bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded ml-2">{scheme.domain || scheme.category}</span>
+                                            </div>
+                                            <p className="text-gray-600 text-sm mb-4 line-clamp-2">{scheme.description || scheme.benefits || 'Click to view details'}</p>
+                                            
+                                            {/* Eligibility Constraints */}
+                                            <div className="flex flex-wrap gap-2 mb-4">
+                                                {scheme.min_age && scheme.max_age && (
+                                                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">Age: {scheme.min_age}-{scheme.max_age} yrs</span>
+                                                )}
+                                                {scheme.max_income && (
+                                                    <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">Income: Up to ₹{(scheme.max_income / 100000).toFixed(1)}L</span>
+                                                )}
+                                                {scheme.gender && scheme.gender !== "all" && scheme.gender !== "any" && (
+                                                    <span className="text-xs bg-pink-100 text-pink-700 px-2 py-1 rounded">{scheme.gender}</span>
+                                                )}
+                                            </div>
+                                            
+                                            <div className="flex items-center text-purple-600 font-medium">
+                                                View Details <i className="fas fa-arrow-right ml-2"></i>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                {matchedSchemes.length === 0 && (
+                                    <div className="text-center py-12">
+                                        <i className="fas fa-search text-6xl text-gray-300 mb-4"></i>
+                                        <p className="text-gray-600">No schemes found matching your criteria.</p>
+                                    </div>
+                                )}
+                                <div className="mt-8 flex justify-end">
+                                    <button
+                                        onClick={() => setStep(3)}
+                                        className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                                    >
+                                        Back
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Step 5: View Scheme Details */}
+                        {step === 5 && selectedScheme && (
+                            <div className="glass-card rounded-3xl shadow-xl p-8">
+                                <div className="mb-6">
+                                    <div className="flex items-start justify-between mb-4">
+                                        <div>
+                                            <h2 className="text-3xl font-bold text-gray-800 mb-2">{selectedScheme.name || selectedScheme.title}</h2>
+                                            <span className="inline-block bg-purple-100 text-purple-700 text-sm px-3 py-1 rounded">{selectedScheme.domain || selectedScheme.category}</span>
+                                        </div>
+                                    </div>
+                                    
+                                    {/* Eligibility Constraints Card */}
+                                    <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg p-6 mb-6 border border-purple-200">
+                                        <h3 className="text-lg font-semibold text-gray-800 mb-4">Eligibility Constraints</h3>
+                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                            {(selectedScheme.min_age || selectedScheme.max_age) && (
+                                                <div>
+                                                    <p className="text-xs text-gray-600 mb-1">Age Range</p>
+                                                    <p className="text-sm font-semibold text-gray-800">
+                                                        {selectedScheme.min_age || 0} - {selectedScheme.max_age || '∞'} years
+                                                    </p>
+                                                </div>
+                                            )}
+                                            {(selectedScheme.min_income || selectedScheme.max_income) && (
+                                                <div>
+                                                    <p className="text-xs text-gray-600 mb-1">Income</p>
+                                                    <p className="text-sm font-semibold text-gray-800">
+                                                        {selectedScheme.min_income ? `₹${(selectedScheme.min_income / 100000).toFixed(1)}L` : 'Any'} - 
+                                                        {selectedScheme.max_income ? ` ₹${(selectedScheme.max_income / 100000).toFixed(1)}L` : ' No Limit'}
+                                                    </p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.gender && (
+                                                <div>
+                                                    <p className="text-xs text-gray-600 mb-1">Gender</p>
+                                                    <p className="text-sm font-semibold text-gray-800 capitalize">
+                                                        {selectedScheme.gender === 'all' || selectedScheme.gender === 'any' ? 'All' : selectedScheme.gender}
+                                                    </p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.states && selectedScheme.states.length > 0 && (
+                                                <div>
+                                                    <p className="text-xs text-gray-600 mb-1">Applicable States</p>
+                                                    <p className="text-sm font-semibold text-gray-800">
+                                                        {selectedScheme.states.length} state(s)
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="bg-gray-50 rounded-lg p-6 mb-6">
+                                        <h3 className="text-lg font-semibold text-gray-800 mb-4">Scheme Details</h3>
+                                        <div className="space-y-4 text-gray-700">
+                                            {selectedScheme.description && (
+                                                <div>
+                                                    <h4 className="font-semibold text-gray-800 mb-1">Description</h4>
+                                                    <p className="text-sm">{selectedScheme.description}</p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.benefits && (
+                                                <div>
+                                                    <h4 className="font-semibold text-gray-800 mb-1">Benefits</h4>
+                                                    <p className="text-sm">{selectedScheme.benefits}</p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.eligibility && (
+                                                <div>
+                                                    <h4 className="font-semibold text-gray-800 mb-1">Detailed Eligibility</h4>
+                                                    <p className="text-sm">{selectedScheme.eligibility}</p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.application_process && (
+                                                <div>
+                                                    <h4 className="font-semibold text-gray-800 mb-1">Application Process</h4>
+                                                    <p className="text-sm whitespace-pre-line">{selectedScheme.application_process}</p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.required_documents && (
+                                                <div>
+                                                    <h4 className="font-semibold text-gray-800 mb-1">Required Documents</h4>
+                                                    <p className="text-sm">{selectedScheme.required_documents}</p>
+                                                </div>
+                                            )}
+                                            {selectedScheme.official_website && (
+                                                <div>
+                                                    <h4 className="font-semibold text-gray-800 mb-1">Official Website</h4>
+                                                    <a href={selectedScheme.official_website} target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:text-purple-800 text-sm underline">
+                                                        {selectedScheme.official_website}
+                                                    </a>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
-                            )}
-                            <div ref={chatEndRef} />
-                        </div>
 
-                        {/* Input Area */}
-                        <div className="p-4 bg-white/50 border-t border-green-100">
-                            <div className="relative flex items-center">
-                                <input 
-                                    type="text" 
-                                    value={input}
-                                    onChange={(e) => setInput(e.target.value)}
-                                    onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                                    placeholder="Type your message..."
-                                    className="w-full pl-6 pr-16 py-4 rounded-full border border-green-200 focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent shadow-inner bg-white/80"
-                                />
-                                <button 
-                                    onClick={handleSend}
-                                    disabled={!input.trim() || loading}
-                                    className={`absolute right-2 w-11 h-11 rounded-full flex items-center justify-center transition-all ${
-                                        input.trim() && !loading 
-                                        ? 'bg-green-600 text-white shadow-md' 
-                                        : 'bg-gray-200 text-gray-400'
-                                    }`}
+                                {/* Chat Assistant */}
+                                <div className="border-t pt-6">
+                                    <h3 className="text-xl font-semibold text-gray-800 mb-4">Ask Questions About This Scheme</h3>
+                                    <div className="bg-gray-50 rounded-lg p-4 mb-4" style={{maxHeight: '400px', overflowY: 'auto'}}>
+                                        {chatMessages.length === 0 && (
+                                            <p className="text-gray-500 text-sm text-center py-4">Ask me anything about this scheme!</p>
+                                        )}
+                                        {chatMessages.map((msg, idx) => (
+                                            <div key={idx} className={`flex ${msg.role === 'human' ? 'justify-end' : 'justify-start'} mb-4`}>
+                                                <div className={`max-w-[80%] rounded-lg p-3 ${msg.role === 'human' ? 'bg-purple-600 text-white' : 'bg-white border border-gray-200'}`}>
+                                                    <MarkdownMessage content={msg.content} isHuman={msg.role === 'human'} />
+                                                </div>
+                                            </div>
+                                        ))}
+                                        {loading && (
+                                            <div className="flex justify-start">
+                                                <div className="bg-white border border-gray-200 rounded-lg p-3">
+                                                    <i className="fas fa-spinner fa-spin"></i>
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div ref={chatEndRef} />
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            value={chatInput}
+                                            onChange={(e) => setChatInput(e.target.value)}
+                                            onKeyPress={(e) => e.key === 'Enter' && handleChatSend()}
+                                            placeholder="Ask a question..."
+                                            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                                        />
+                                        <button
+                                            onClick={handleChatSend}
+                                            disabled={!chatInput.trim() || loading}
+                                            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                                        >
+                                            <i className="fas fa-paper-plane"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="mt-8 flex justify-between">
+                                    <button
+                                        onClick={() => setStep(4)}
+                                        className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                                    >
+                                        Back
+                                    </button>
+                                    <button
+                                        onClick={() => setStep(6)}
+                                        className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+                                    >
+                                        Apply for This Scheme
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Step 6: Upload Documents */}
+                        {step === 6 && (
+                            <div className="glass-card rounded-3xl shadow-xl p-8">
+                                <h2 className="text-3xl font-bold text-gray-800 mb-2">Upload Documents</h2>
+                                <p className="text-gray-600 mb-8">Upload the required documents for your application</p>
+                                
+                                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center mb-6">
+                                    <i className="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-4"></i>
+                                    <p className="text-gray-600 mb-4">Drag and drop files here or click to browse</p>
+                                    <input
+                                        type="file"
+                                        multiple
+                                        onChange={handleDocumentUpload}
+                                        className="hidden"
+                                        id="file-upload"
+                                    />
+                                    <label
+                                        htmlFor="file-upload"
+                                        className="inline-block px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 cursor-pointer"
+                                    >
+                                        Choose Files
+                                    </label>
+                                </div>
+
+                                {documents.length > 0 && (
+                                    <div className="mb-6">
+                                        <h3 className="text-lg font-semibold text-gray-800 mb-4">Uploaded Documents:</h3>
+                                        <div className="space-y-2">
+                                            {documents.map((doc, idx) => (
+                                                <div key={idx} className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+                                                    <div className="flex items-center gap-3">
+                                                        <i className="fas fa-file text-purple-600"></i>
+                                                        <span className="text-gray-700">{doc.name}</span>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => setDocuments(documents.filter((_, i) => i !== idx))}
+                                                        className="text-red-500 hover:text-red-700"
+                                                    >
+                                                        <i className="fas fa-times"></i>
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="mt-8 flex justify-between">
+                                    <button
+                                        onClick={() => setStep(5)}
+                                        className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                                    >
+                                        Back
+                                    </button>
+                                    <button
+                                        onClick={handleSubmitApplication}
+                                        disabled={loading}
+                                        className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                                    >
+                                        {loading ? 'Submitting...' : 'Submit Application'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Step 7: Application Submitted */}
+                        {step === 7 && (
+                            <div className="glass-card rounded-3xl shadow-xl p-12 text-center">
+                                <div className="w-24 h-24 bg-green-500 rounded-full flex items-center justify-center text-white text-5xl mx-auto mb-6">
+                                    <i className="fas fa-check"></i>
+                                </div>
+                                <h2 className="text-4xl font-bold text-gray-800 mb-4">Application Submitted!</h2>
+                                <p className="text-gray-600 text-lg mb-2">Your application has been successfully submitted.</p>
+                                {applicationId && (
+                                    <p className="text-purple-600 font-semibold mb-8">Application ID: {applicationId}</p>
+                                )}
+                                <p className="text-gray-500 mb-8">You will receive a confirmation email shortly with further instructions.</p>
+                                <button
+                                    onClick={() => {
+                                        setStep(1);
+                                        setSelectedDomain('');
+                                        setRequirements({age: '', income: '', gender: '', state: '', occupation: ''});
+                                        setMatchedSchemes([]);
+                                        setSelectedScheme(null);
+                                        setChatMessages([]);
+                                        setDocuments([]);
+                                        setApplicationId('');
+                                    }}
+                                    className="px-8 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
                                 >
-                                    <i className={`fas ${loading ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`}></i>
+                                    Find Another Scheme
                                 </button>
                             </div>
-                            <p className="text-[10px] text-center text-green-700/50 mt-3">
-                                MindEase AI is a supportive companion, not a medical professional. If you are in crisis, please call 988.
-                            </p>
-                        </div>
+                        )}
                     </div>
                 </div>
             );
